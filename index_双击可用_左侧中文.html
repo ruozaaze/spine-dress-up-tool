@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spine 换装选装器（双击可用）</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --line: #dde4ef;
+      --text: #243042;
+      --muted: #6b778c;
+      --accent: #4f7cff;
+      --accent-soft: #eef3ff;
+      --shadow: 0 8px 24px rgba(31, 52, 89, 0.08);
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .app {
+      display: grid;
+      grid-template-columns: 240px 1fr 360px;
+      min-height: 100vh;
+      gap: 16px;
+      padding: 16px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .left, .right { padding: 16px; }
+    .center { padding: 16px; overflow: auto; }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    .sub {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .cat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .cat-btn {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 12px 14px;
+      text-align: left;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .cat-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .toolbar h2 { margin: 0; font-size: 20px; }
+    .toolbar .mode {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fff;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+    }
+    .card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+    .card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(79, 124, 255, 0.12);
+    }
+    .thumb {
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      background: linear-gradient(135deg, #f4f7fb, #edf2f9);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background: #fff;
+    }
+    .thumb-fallback {
+      padding: 10px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .card-body { padding: 12px; }
+    .code {
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .name {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .path {
+      font-size: 12px;
+      color: var(--muted);
+      word-break: break-all;
+      line-height: 1.4;
+    }
+    .right h3 { margin: 0 0 12px; font-size: 18px; }
+    .selection-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .selection-item {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #fff;
+    }
+    .selection-item .label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .selection-item .value {
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+    .json-box {
+      width: 100%;
+      min-height: 260px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text);
+      background: #fbfcfe;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    button.action {
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    button.action.secondary {
+      background: #eaf0fb;
+      color: var(--text);
+    }
+    .tip {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    @media (max-width: 1100px) {
+      .app { grid-template-columns: 220px 1fr; }
+      .right { grid-column: 1 / -1; }
+    }
+    @media (max-width: 760px) {
+      .app { grid-template-columns: 1fr; }
+      .left, .center, .right { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="panel left">
+      <h1>换装选装器</h1>
+      <p class="sub">这是双击就能用的版本。左边切分类，中间点选，右边自动生成订单 JSON。</p>
+      <div id="categoryList" class="cat-list"></div>
+    </aside>
+
+    <main class="panel center">
+      <div class="toolbar">
+        <div>
+          <h2 id="currentCategoryTitle">加载中...</h2>
+          <div id="currentCategoryMode" class="mode"></div>
+        </div>
+      </div>
+      <div id="optionGrid" class="grid"></div>
+    </main>
+
+    <aside class="panel right">
+      <h3>当前选择</h3>
+      <div id="selectionList" class="selection-list"></div>
+
+      <h3>订单 JSON</h3>
+      <textarea id="jsonOutput" class="json-box" readonly></textarea>
+
+      <div class="actions">
+        <button class="action" id="copyBtn">复制 JSON</button>
+        <button class="action secondary" id="downloadBtn">下载 order.json</button>
+        <button class="action secondary" id="clearBtn">清空选择</button>
+      </div>
+      <div class="tip">
+        这个版本不再读取外部 parts.json，所以直接双击也能打开。缩略图还是放在 <code>thumbs/编号.png</code>。
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const data = {
+  "meta": {
+    "title": "Spine 换装选装器",
+    "single_categories": [
+      "skin_color",
+      "ear_type",
+      "brow",
+      "eye",
+      "mouth"
+    ],
+    "multiple_categories": [
+      "nose",
+      "blush",
+      "head_accessory",
+      "mouth_extra",
+      "neck",
+      "leg",
+      "theme_accessory"
+    ],
+    "max_selection": {
+      "nose": 2,
+      "blush": 2,
+      "head_accessory": 3,
+      "mouth_extra": 2,
+      "neck": 3,
+      "leg": 3,
+      "theme_accessory": 3
+    },
+    "labels": {
+      "skin_color": "肤色",
+      "ear_type": "耳型",
+      "brow": "眉毛",
+      "eye": "眼睛",
+      "nose": "鼻子",
+      "blush": "腮红",
+      "head_accessory": "头饰",
+      "mouth": "嘴巴",
+      "mouth_extra": "嘴巴附加",
+      "expression": "表情",
+      "hand": "手部",
+      "inner_base": "打底",
+      "shoulder": "肩膀",
+      "underwear": "内衣",
+      "neck": "领饰",
+      "apron": "围裙",
+      "back": "背后",
+      "leg": "腿部",
+      "theme_accessory": "主题配饰"
+    }
+  },
+  "parts": {
+    "skin_color": [
+      {
+        "code": "SC01",
+        "name": "白皮肤",
+        "spine_path": "1肤色/a-白",
+        "thumb": "thumbs/SC01.png"
+      },
+      {
+        "code": "SC02",
+        "name": "红皮肤",
+        "spine_path": "1肤色/b-红",
+        "thumb": "thumbs/SC02.png"
+      },
+      {
+        "code": "SC03",
+        "name": "黑皮肤",
+        "spine_path": "1肤色/c-黑",
+        "thumb": "thumbs/SC03.png"
+      }
+    ],
+    "ear_type": [
+      {
+        "code": "ER01",
+        "name": "人耳",
+        "spine_path": "2耳型/a-人耳",
+        "thumb": "thumbs/ER01.png"
+      },
+      {
+        "code": "ER02",
+        "name": "精灵耳",
+        "spine_path": "2耳型/b-精灵耳",
+        "thumb": "thumbs/ER02.png"
+      }
+    ],
+    "brow": [
+      {
+        "code": "BR01",
+        "name": "开心",
+        "spine_path": "3头/A眉毛/a-开心",
+        "thumb": "thumbs/BR01.png"
+      },
+      {
+        "code": "BR02",
+        "name": "兴奋",
+        "spine_path": "3头/A眉毛/b-兴奋",
+        "thumb": "thumbs/BR02.png"
+      },
+      {
+        "code": "BR03",
+        "name": "严肃",
+        "spine_path": "3头/A眉毛/c-严肃",
+        "thumb": "thumbs/BR03.png"
+      },
+      {
+        "code": "BR04",
+        "name": "难过",
+        "spine_path": "3头/A眉毛/d-难过",
+        "thumb": "thumbs/BR04.png"
+      }
+    ],
+    "eye": [
+      {
+        "code": "EY01",
+        "name": "圆眼",
+        "spine_path": "3头/B眼睛/a-圆眼",
+        "thumb": "thumbs/EY01.png"
+      },
+      {
+        "code": "EY02",
+        "name": "翘眼",
+        "spine_path": "3头/B眼睛/b-翘眼",
+        "thumb": "thumbs/EY02.png"
+      },
+      {
+        "code": "EY03",
+        "name": "平眼",
+        "spine_path": "3头/B眼睛/c-平眼",
+        "thumb": "thumbs/EY03.png"
+      },
+      {
+        "code": "EY04",
+        "name": "> <",
+        "spine_path": "3头/B眼睛/d-><",
+        "thumb": "thumbs/EY04.png"
+      },
+      {
+        "code": "EY05",
+        "name": "闭眼",
+        "spine_path": "3头/B眼睛/e-闭眼",
+        "thumb": "thumbs/EY05.png"
+      }
+    ],
+    "nose": [
+      {
+        "code": "NS01",
+        "name": "点点鼻",
+        "spine_path": "3头/C鼻子ysn/a-点点鼻",
+        "thumb": "thumbs/NS01.png"
+      },
+      {
+        "code": "NS02",
+        "name": "渐变鼻",
+        "spine_path": "3头/C鼻子ysn/b-渐变",
+        "thumb": "thumbs/NS02.png"
+      }
+    ],
+    "blush": [
+      {
+        "code": "BL01",
+        "name": "实心腮红",
+        "spine_path": "3头/D腮红/a-实心",
+        "thumb": "thumbs/BL01.png"
+      },
+      {
+        "code": "BL02",
+        "name": "渐变腮红",
+        "spine_path": "3头/D腮红/b-渐变",
+        "thumb": "thumbs/BL02.png"
+      }
+    ],
+    "head_accessory": [
+      {
+        "code": "HD01",
+        "name": "头顶蝴蝶结",
+        "spine_path": "3头/E头饰/a-蝴蝶结",
+        "thumb": "thumbs/HD01.png"
+      },
+      {
+        "code": "HD02",
+        "name": "长发箍",
+        "spine_path": "3头/E头饰/b-长花边",
+        "thumb": "thumbs/HD02.png"
+      },
+      {
+        "code": "HD03",
+        "name": "侧蝴蝶结",
+        "spine_path": "3头/E头饰/c-长蝴蝶结",
+        "thumb": "thumbs/HD03.png"
+      },
+      {
+        "code": "HD04",
+        "name": "帽子",
+        "spine_path": "3头/E头饰/d-帽子",
+        "thumb": "thumbs/HD04.png"
+      },
+      {
+        "code": "HD05",
+        "name": "侧垂蝴蝶结",
+        "spine_path": "3头/E头饰/e-蝴蝶绳结",
+        "thumb": "thumbs/HD05.png"
+      },
+      {
+        "code": "HD06",
+        "name": "短发箍",
+        "spine_path": "3头/E头饰/f-花花边",
+        "thumb": "thumbs/HD06.png"
+      },
+      {
+        "code": "HD07",
+        "name": "侧蝴蝶结2",
+        "spine_path": "3头/E头饰/g-短蝴蝶结",
+        "thumb": "thumbs/HD07.png"
+      }
+    ],
+    "mouth": [
+      {
+        "code": "MO01",
+        "name": "上撅嘴",
+        "spine_path": "3头/F嘴巴/a-上撅嘴",
+        "thumb": "thumbs/MO01.png"
+      },
+      {
+        "code": "MO02",
+        "name": "哦哦嘴",
+        "spine_path": "3头/F嘴巴/b-哦哦嘴",
+        "thumb": "thumbs/MO02.png"
+      },
+      {
+        "code": "MO03",
+        "name": "平嘴",
+        "spine_path": "3头/F嘴巴/c-平嘴",
+        "thumb": "thumbs/MO03.png"
+      },
+      {
+        "code": "MO04",
+        "name": "张大嘴",
+        "spine_path": "3头/F嘴巴/d-张大嘴",
+        "thumb": "thumbs/MO04.png"
+      },
+      {
+        "code": "MO05",
+        "name": "微笑嘴",
+        "spine_path": "3头/F嘴巴/e-微笑嘴",
+        "thumb": "thumbs/MO05.png"
+      },
+      {
+        "code": "MO06",
+        "name": "慌张嘴",
+        "spine_path": "3头/F嘴巴/f-慌张嘴",
+        "thumb": "thumbs/MO06.png"
+      },
+      {
+        "code": "MO07",
+        "name": "猫猫嘴",
+        "spine_path": "3头/F嘴巴/g-猫猫嘴",
+        "thumb": "thumbs/MO07.png"
+      },
+      {
+        "code": "MO08",
+        "name": "猫猫张嘴",
+        "spine_path": "3头/F嘴巴/h-猫猫张嘴",
+        "thumb": "thumbs/MO08.png"
+      },
+      {
+        "code": "MO09",
+        "name": "笑嘴",
+        "spine_path": "3头/F嘴巴/i-笑嘴",
+        "thumb": "thumbs/MO09.png"
+      },
+      {
+        "code": "MO10",
+        "name": "笑牙嘴",
+        "spine_path": "3头/F嘴巴/j-笑牙嘴",
+        "thumb": "thumbs/MO10.png"
+      },
+      {
+        "code": "MO11",
+        "name": "舔嘴巴",
+        "spine_path": "3头/F嘴巴/k-舔嘴巴",
+        "thumb": "thumbs/MO11.png"
+      }
+    ],
+    "mouth_extra": [
+      {
+        "code": "MOX01",
+        "name": "口水（附加）",
+        "spine_path": "3头/F嘴巴/l-口水",
+        "thumb": "thumbs/MOX01.png"
+      },
+      {
+        "code": "MOX02",
+        "name": "舌头（附加）",
+        "spine_path": "3头/F嘴巴/m-舌头",
+        "thumb": "thumbs/MOX02.png"
+      }
+    ],
+    "expression": [
+      {
+        "code": "EX01",
+        "name": "尴尬",
+        "spine_path": "3头/G表情/a-尴尬",
+        "thumb": "thumbs/EX01.png"
+      },
+      {
+        "code": "EX02",
+        "name": "流汗",
+        "spine_path": "3头/G表情/b-流汗",
+        "thumb": "thumbs/EX02.png"
+      },
+      {
+        "code": "EX03",
+        "name": "黑脸",
+        "spine_path": "3头/G表情/c-黑脸",
+        "thumb": "thumbs/EX03.png"
+      },
+      {
+        "code": "EX04",
+        "name": "眼泪",
+        "spine_path": "3头/G表情/d-眼泪",
+        "thumb": "thumbs/EX04.png"
+      },
+      {
+        "code": "EX05",
+        "name": "猫猫表情",
+        "spine_path": "3头/G表情/e-猫猫",
+        "thumb": "thumbs/EX05.png"
+      },
+      {
+        "code": "EX06",
+        "name": "狗狗表情",
+        "spine_path": "3头/G表情/f-狗狗",
+        "thumb": "thumbs/EX06.png"
+      }
+    ],
+    "hand": [
+      {
+        "code": "HA01",
+        "name": "手腕饰品",
+        "spine_path": "4手部/a",
+        "thumb": "thumbs/HA01.png"
+      }
+    ],
+    "inner_base": [
+      {
+        "code": "IN01",
+        "name": "超短裙打底",
+        "spine_path": "5衣物/A打底/a-短",
+        "thumb": "thumbs/IN01.png"
+      },
+      {
+        "code": "IN02",
+        "name": "短裙打底",
+        "spine_path": "5衣物/A打底/b-中",
+        "thumb": "thumbs/IN02.png"
+      },
+      {
+        "code": "IN03",
+        "name": "长裙打底",
+        "spine_path": "5衣物/A打底/c-长",
+        "thumb": "thumbs/IN03.png"
+      }
+    ],
+    "shoulder": [
+      {
+        "code": "SH01",
+        "name": "泡泡袖",
+        "spine_path": "5衣物/B肩膀/a",
+        "thumb": "thumbs/SH01.png"
+      }
+    ],
+    "underwear": [
+      {
+        "code": "UW01",
+        "name": "分体",
+        "spine_path": "5衣物/C内衣/a-分体",
+        "thumb": "thumbs/UW01.png"
+      },
+      {
+        "code": "UW02",
+        "name": "连体",
+        "spine_path": "5衣物/C内衣/b-连体",
+        "thumb": "thumbs/UW02.png"
+      }
+    ],
+    "neck": [
+      {
+        "code": "NE01",
+        "name": "大蝴蝶结",
+        "spine_path": "5衣物/D领饰/a-大蝴蝶结",
+        "thumb": "thumbs/NE01.png"
+      },
+      {
+        "code": "NE02",
+        "name": "小蝴蝶结",
+        "spine_path": "5衣物/D领饰/b-细蝴蝶结",
+        "thumb": "thumbs/NE02.png"
+      },
+      {
+        "code": "NE03",
+        "name": "领带",
+        "spine_path": "5衣物/D领饰/c-领带",
+        "thumb": "thumbs/NE03.png"
+      },
+      {
+        "code": "NE04",
+        "name": "铃铛",
+        "spine_path": "5衣物/D领饰/d-lingdang",
+        "thumb": "thumbs/NE04.png"
+      },
+      {
+        "code": "NE05",
+        "name": "绑带",
+        "spine_path": "5衣物/D领饰/e-绑带",
+        "thumb": "thumbs/NE05.png"
+      }
+    ],
+    "apron": [
+      {
+        "code": "AP01",
+        "name": "方围裙",
+        "spine_path": "5衣物/E围裙/a-方",
+        "thumb": "thumbs/AP01.png"
+      },
+      {
+        "code": "AP02",
+        "name": "圆围裙",
+        "spine_path": "5衣物/E围裙/b-圆",
+        "thumb": "thumbs/AP02.png"
+      }
+    ],
+    "back": [
+      {
+        "code": "BK01",
+        "name": "背后蝴蝶结",
+        "spine_path": "5衣物/F背后/a大蝴蝶结",
+        "thumb": "thumbs/BK01.png"
+      }
+    ],
+    "leg": [
+      {
+        "code": "LG01",
+        "name": "小皮鞋",
+        "spine_path": "6腿部/a-鞋",
+        "thumb": "thumbs/LG01.png"
+      },
+      {
+        "code": "LG02",
+        "name": "白丝",
+        "spine_path": "6腿部/b-白丝",
+        "thumb": "thumbs/LG02.png"
+      },
+      {
+        "code": "LG03",
+        "name": "黑丝",
+        "spine_path": "6腿部/c-黑丝",
+        "thumb": "thumbs/LG03.png"
+      },
+      {
+        "code": "LG04",
+        "name": "腿环",
+        "spine_path": "6腿部/d-腿环",
+        "thumb": "thumbs/LG04.png"
+      },
+      {
+        "code": "LG05",
+        "name": "网袜",
+        "spine_path": "6腿部/e-渔网袜",
+        "thumb": "thumbs/LG05.png"
+      }
+    ],
+    "theme_accessory": [
+      {
+        "code": "AC01",
+        "name": "天使环",
+        "spine_path": "7主题配饰/a-天使环",
+        "thumb": "thumbs/AC01.png"
+      },
+      {
+        "code": "AC02",
+        "name": "天使翅膀",
+        "spine_path": "7主题配饰/b-天使翅膀",
+        "thumb": "thumbs/AC02.png"
+      },
+      {
+        "code": "AC03",
+        "name": "恶魔角",
+        "spine_path": "7主题配饰/c-恶魔角",
+        "thumb": "thumbs/AC03.png"
+      },
+      {
+        "code": "AC04",
+        "name": "恶魔翅膀",
+        "spine_path": "7主题配饰/d-恶魔翅膀",
+        "thumb": "thumbs/AC04.png"
+      },
+      {
+        "code": "AC05",
+        "name": "恶魔尾",
+        "spine_path": "7主题配饰/e-恶魔尾巴",
+        "thumb": "thumbs/AC05.png"
+      },
+      {
+        "code": "AC06",
+        "name": "猫耳",
+        "spine_path": "7主题配饰/f-猫耳",
+        "thumb": "thumbs/AC06.png"
+      },
+      {
+        "code": "AC07",
+        "name": "猫尾",
+        "spine_path": "7主题配饰/g-猫尾",
+        "thumb": "thumbs/AC07.png"
+      }
+    ]
+  }
+};
+    let currentCategory = null;
+    const state = {};
+
+    function isMultiple(category) {
+      return data.meta.multiple_categories.includes(category);
+    }
+
+    function getMaxSelection(category) {
+      return (data.meta.max_selection && data.meta.max_selection[category]) || null;
+    }
+
+    function init() {
+      const categories = Object.keys(data.parts);
+      currentCategory = categories[0];
+
+      const categoryList = document.getElementById('categoryList');
+      categoryList.innerHTML = '';
+
+      categories.forEach((key) => {
+        const btn = document.createElement('button');
+        btn.className = 'cat-btn';
+        btn.dataset.category = key;
+        btn.textContent = (data.meta.labels && data.meta.labels[key]) || key;
+        btn.addEventListener('click', () => {
+          currentCategory = key;
+          renderCategories();
+          renderOptions();
+        });
+        categoryList.appendChild(btn);
+      });
+
+      renderCategories();
+      renderOptions();
+      renderSelections();
+    }
+
+    function renderCategories() {
+      document.querySelectorAll('.cat-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.category === currentCategory);
+      });
+    }
+
+    function renderOptions() {
+      const title = document.getElementById('currentCategoryTitle');
+      const mode = document.getElementById('currentCategoryMode');
+      const grid = document.getElementById('optionGrid');
+      const items = data.parts[currentCategory] || [];
+
+      title.textContent = (data.meta.labels && data.meta.labels[currentCategory]) || currentCategory;
+      if (isMultiple(currentCategory)) {
+        const max = getMaxSelection(currentCategory);
+        mode.textContent = max ? `多选分类｜最多 ${max} 个` : '多选分类';
+      } else {
+        mode.textContent = '单选分类';
+      }
+
+      grid.innerHTML = '';
+
+      items.forEach((item) => {
+        const selected = isItemSelected(currentCategory, item.code);
+        const card = document.createElement('div');
+        card.className = 'card' + (selected ? ' selected' : '');
+
+        card.innerHTML = `
+          <div class="thumb">
+            <img src="${item.thumb}" alt="${item.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+            <div class="thumb-fallback" style="display:none;">
+              <div>暂无缩略图</div>
+              <div>${item.code}</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="code">${item.code}</div>
+            <div class="name">${item.name}</div>
+            <div class="path">${item.spine_path}</div>
+          </div>
+        `;
+
+        card.addEventListener('click', () => toggleItem(currentCategory, item.code));
+        grid.appendChild(card);
+      });
+    }
+
+    function isItemSelected(category, code) {
+      if (isMultiple(category)) {
+        return Array.isArray(state[category]) && state[category].includes(code);
+      }
+      return state[category] === code;
+    }
+
+    function toggleItem(category, code) {
+      if (isMultiple(category)) {
+        if (!Array.isArray(state[category])) state[category] = [];
+        if (state[category].includes(code)) {
+          state[category] = state[category].filter((v) => v !== code);
+        } else {
+          const max = getMaxSelection(category);
+          if (max && state[category].length >= max) {
+            alert(`这个分类最多只能选 ${max} 个`);
+            return;
+          }
+          state[category].push(code);
+        }
+        if (state[category].length === 0) delete state[category];
+      } else {
+        state[category] = state[category] === code ? null : code;
+        if (!state[category]) delete state[category];
+      }
+
+      renderOptions();
+      renderSelections();
+    }
+
+    function renderSelections() {
+      const selectionList = document.getElementById('selectionList');
+      const jsonOutput = document.getElementById('jsonOutput');
+
+      selectionList.innerHTML = '';
+
+      Object.keys(data.parts).forEach((category) => {
+        const value = state[category];
+        const label = (data.meta.labels && data.meta.labels[category]) || category;
+
+        const box = document.createElement('div');
+        box.className = 'selection-item';
+
+        const title = document.createElement('div');
+        title.className = 'label';
+        title.textContent = label;
+
+        const val = document.createElement('div');
+        val.className = 'value';
+
+        if (!value || (Array.isArray(value) && value.length === 0)) {
+          val.textContent = '未选择';
+          val.style.color = '#94a0b4';
+          val.style.fontWeight = '500';
+        } else {
+          const codes = Array.isArray(value) ? value : [value];
+          const names = codes.map((code) => findItem(code)?.name || code);
+          val.textContent = codes.map((code, i) => `${code}｜${names[i]}`).join(' / ');
+        }
+
+        box.appendChild(title);
+        box.appendChild(val);
+        selectionList.appendChild(box);
+      });
+
+      jsonOutput.value = JSON.stringify(state, null, 2);
+    }
+
+    function findItem(code) {
+      for (const category of Object.keys(data.parts)) {
+        const found = data.parts[category].find((item) => item.code === code);
+        if (found) return found;
+      }
+      return null;
+    }
+
+    function downloadJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'order.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function copyJson() {
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(state, null, 2));
+        alert('已复制 JSON');
+      } catch (e) {
+        alert('复制失败，请手动复制右侧内容');
+      }
+    }
+
+    function clearAll() {
+      Object.keys(state).forEach((k) => delete state[k]);
+      renderOptions();
+      renderSelections();
+    }
+
+    document.getElementById('downloadBtn').addEventListener('click', downloadJson);
+    document.getElementById('copyBtn').addEventListener('click', copyJson);
+    document.getElementById('clearBtn').addEventListener('click', clearAll);
+
+    init();
+  </script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"7939e04a4baf43c8b86a560f74aac60e","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
